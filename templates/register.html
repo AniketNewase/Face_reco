@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Enroll | Face Recognition Lab{% endblock %}
 {% block content %}
-<h1>Enroll a face</h1>
-<p class="intro">Use a test collection and one image of a consenting participant. Use an anonymous identifier rather than a full name.</p>
+<h1>{% if offline %}Rehearse enrollment{% else %}Enroll a face{% endif %}</h1>
+<p class="intro">{% if offline %}Use a synthetic image to rehearse the enrollment form. No face vector will be stored.{% else %}Use a test collection and one image of a consenting participant. Use an anonymous identifier rather than a full name.{% endif %}</p>
 <div class="layout">
   <section class="panel"><form action="{{ url_for('register_faces') }}" method="post" enctype="multipart/form-data">
     {% include "upload_fields.html" %}
     <label for="person">Participant ID</label>
     <input id="person" name="person-name" required maxlength="128" pattern="[A-Za-z0-9_.\-]+" placeholder="participant-01">
-    <button type="submit" {% if not collections %}disabled{% endif %}>Enroll face</button>
+    <button type="submit" {% if not collections %}disabled{% endif %}>{% if offline %}Validate test image{% else %}Enroll face{% endif %}</button>
   </form></section>
   {% include "result.html" %}
 </div>

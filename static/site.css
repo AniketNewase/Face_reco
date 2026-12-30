@@ -26,3 +26,5 @@ button.danger{background:#9d2635}
 .collection-item{border-top:1px solid #d8e1e8;padding:1rem 0}
 .preview{display:block;width:100%;height:auto;border-radius:8px;margin-top:1rem}
 footer{color:#44536a;font-size:.9rem}
+
+.mode{padding:.75rem 1rem;border:1px solid #cbdcd1;border-radius:8px;background:#eaf5ee;color:#23583a}.mode.cloud{background:#fff7e8;border-color:#ecd29f;color:#804719}

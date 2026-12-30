@@ -8,6 +8,9 @@ from app import app
 class DemoTests(unittest.TestCase):
     def setUp(self):
         app.config["TESTING"] = True
+        old_mode = app.config["FACE_LAB_MODE"]
+        app.config["FACE_LAB_MODE"] = "aws"
+        self.addCleanup(app.config.__setitem__, "FACE_LAB_MODE", old_mode)
         self.client = app.test_client()
         self.cloud = patch("app.list_collections", return_value=(1, ["test"]))
         self.cloud.start()

@@ -6,4 +6,4 @@
 </select>
 <label for="file">JPEG or PNG image (up to 8 MB)</label>
 <input id="file" type="file" name="file" accept="image/jpeg,image/png" required>
-<label class="check"><input type="checkbox" name="consent" value="yes" required> Everyone pictured consents to AWS processing and this demonstration's purpose.</label>
+<label class="check"><input type="checkbox" name="consent" value="yes" required> Everyone pictured consents to this demonstration{% if not offline %} and AWS processing{% endif %}.</label>

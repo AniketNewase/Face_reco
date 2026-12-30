@@ -14,10 +14,17 @@ from botocore.exceptions import BotoCoreError, ClientError
 from utils.Create_Collection import create, delete, list_collections
 from utils.Register_Faces import add_face_to_collection
 from utils.Face_recognize import face_recognition_saving_image
+from utils.demo_service import DemoCollections
+
+mode = os.environ.get("FACE_LAB_MODE", "offline").strip().lower()
+if mode not in {"offline", "aws"}:
+    raise RuntimeError("FACE_LAB_MODE must be offline or aws.")
 
 app = Flask(__name__)
+app.extensions["demo_collections"] = DemoCollections()
 app.config.update(
     SECRET_KEY=os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32),
+    FACE_LAB_MODE=mode,
     MAX_CONTENT_LENGTH=8 * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Strict",
@@ -41,7 +48,8 @@ def protect_post():
 def form_token():
     if "csrf_token" not in session:
         session["csrf_token"] = secrets.token_hex(32)
-    return {"csrf_token": session["csrf_token"]}
+    return {"csrf_token": session["csrf_token"],
+            "offline": app.config["FACE_LAB_MODE"] == "offline"}
 
 
 @app.after_request
@@ -98,9 +106,17 @@ def preview_url(image):
     return "data:image/jpeg;base64," + base64.b64encode(encoded_image(image)).decode("ascii")
 
 
+def offline_mode():
+    return app.config["FACE_LAB_MODE"] == "offline"
+
+
+def demo_collections():
+    return app.extensions["demo_collections"]
+
+
 def collection_context():
     try:
-        count, collections = list_collections()
+        count, collections = demo_collections().list() if offline_mode() else list_collections()
         return {"count": count, "collections": collections}
     except (BotoCoreError, ClientError):
         return {"count": 0, "collections": [],
@@ -126,7 +142,8 @@ def collection_page():
 @app.post("/create_page")
 def create_page():
     try:
-        message = create(identifier("collection-name"))
+        name = identifier("collection-name")
+        message = demo_collections().create(name) if offline_mode() else create(name)
     except ValueError as exc:
         return show_page("collection.html", 400, statement=str(exc))
     except (BotoCoreError, ClientError):
@@ -140,7 +157,7 @@ def delete_page():
         name = identifier("name")
         if request.form.get("confirm") != "yes":
             raise ValueError("Confirm collection deletion first.")
-        message = delete(name)
+        message = demo_collections().delete(name) if offline_mode() else delete(name)
     except ValueError as exc:
         return show_page("collection.html", 400, statement=str(exc))
     except (BotoCoreError, ClientError):
@@ -164,7 +181,11 @@ def register_faces():
         collection = identifier("collection")
         name = identifier("person-name")
         image = read_image()
-        result = add_face_to_collection(encoded_image(image), name, collection)
+        if offline_mode():
+            demo_collections().require(collection)
+            result = ["Offline rehearsal: image validated. No face detection or enrollment performed."]
+        else:
+            result = add_face_to_collection(encoded_image(image), name, collection)
         return show_page("register.html", result=result, preview=preview_url(image))
     except ValueError as exc:
         return show_page("register.html", 400, statement=str(exc))
@@ -177,7 +198,12 @@ def recognize_faces():
     try:
         collection = identifier("collection")
         image = read_image()
-        result_img, result = face_recognition_saving_image(image, collection)
+        if offline_mode():
+            demo_collections().require(collection)
+            result_img = image
+            result = ["Offline rehearsal: image validated. No matching or identity prediction performed."]
+        else:
+            result_img, result = face_recognition_saving_image(image, collection)
         return show_page("recognize.html", result=result, preview=preview_url(result_img))
     except ValueError as exc:
         return show_page("recognize.html", 400, statement=str(exc))

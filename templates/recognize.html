@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Compare | Face Recognition Lab{% endblock %}
 {% block content %}
-<h1>Compare a consented image</h1>
-<p class="intro">Compare a photo with the selected collection. A possible match is not a verified identity.</p>
+<h1>{% if offline %}Rehearse comparison{% else %}Compare a consented image{% endif %}</h1>
+<p class="intro">{% if offline %}Validate a synthetic image and preview it. No comparison or identity prediction is made offline.{% else %}Compare a photo with the selected collection. A possible match is not a verified identity.{% endif %}</p>
 <div class="layout">
   <section class="panel"><form action="{{ url_for('recognize_faces') }}" method="post" enctype="multipart/form-data">
     {% include "upload_fields.html" %}
-    <button type="submit" {% if not collections %}disabled{% endif %}>Compare image</button>
+    <button type="submit" {% if not collections %}disabled{% endif %}>{% if offline %}Validate test image{% else %}Compare image{% endif %}</button>
   </form></section>
   {% include "result.html" %}
 </div>

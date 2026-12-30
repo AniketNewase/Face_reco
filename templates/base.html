@@ -11,6 +11,7 @@
     <nav aria-label="Main navigation"><a href="{{ url_for('collection_page') }}">Collections</a><a href="{{ url_for('register_page') }}">Enroll</a><a href="{{ url_for('recognize_page') }}">Compare</a></nav>
   </header>
   <main class="wrap">
+    {% if offline %}<p class="mode" role="status"><strong>Offline demo</strong> · No AWS calls or biometric analysis.</p>{% else %}<p class="mode cloud" role="status"><strong>AWS mode</strong> · Images sent to the configured AWS account.</p>{% endif %}
     {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
     {% if statement %}<p class="notice" role="status">{{ statement }}</p>{% endif %}
     {% block content %}{% endblock %}

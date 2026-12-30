@@ -19,7 +19,7 @@
         <form action="{{ url_for('delete_page') }}" method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="name" value="{{ item }}">
-          <label class="check"><input type="checkbox" name="confirm" value="yes" required> Delete this collection and its enrolled faces</label>
+          <label class="check"><input type="checkbox" name="confirm" value="yes" required> Delete this collection{% if not offline %} and its enrolled faces{% endif %}</label>
           <button class="danger" type="submit">Delete</button>
         </form>
       </div>

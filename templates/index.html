@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
-<p class="eyebrow">Amazon Rekognition / Local demo</p>
+<p class="eyebrow">Amazon Rekognition / Local learning project</p>
 <h1>Explore face collections responsibly.</h1>
-<p class="intro">Manage a test collection, enroll one consenting participant, and compare consented photos. Similarity results are possible matches, not identity verification.</p>
+<p class="intro">Practice collection management, image enrollment and comparison in offline mode. AWS-backed functionality is opt-in.</p>
 <div class="cards">
-  <article><h2>Collections</h2><p>Create or remove a dedicated AWS test collection.</p><a class="button" href="{{ url_for('collection_page') }}">Manage collections</a></article>
-  <article><h2>Enroll</h2><p>Add one consenting participant using a JPEG or PNG.</p><a class="button" href="{{ url_for('register_page') }}">Enroll a face</a></article>
-  <article><h2>Compare</h2><p>Compare an authorized image against your chosen collection.</p><a class="button" href="{{ url_for('recognize_page') }}">Compare image</a></article>
+  <article><h2>Collections</h2><p>Create or remove a local demo collection or an authorized AWS test collection.</p><a class="button" href="{{ url_for('collection_page') }}">Manage collections</a></article>
+  <article><h2>Enroll</h2><p>{% if offline %}Rehearse the enrollment form with a synthetic JPEG or PNG.{% else %}Add one consenting participant using a JPEG or PNG.{% endif %}</p><a class="button" href="{{ url_for('register_page') }}">Enroll a face</a></article>
+  <article><h2>Compare</h2><p>{% if offline %}Validate and preview a synthetic image without matching.{% else %}Compare an authorized image against your chosen collection.{% endif %}</p><a class="button" href="{{ url_for('recognize_page') }}">Compare image</a></article>
 </div>
-<p class="notice">Images are sent to AWS for processing. Enrollment stores face vectors in a collection. Use test data and delete test collections when they are no longer needed.</p>
+<p class="notice">{% if offline %}Offline mode validates images without biometric analysis, stores no images or face vectors, and resets collections when the process restarts.{% else %}Images are sent to AWS for processing. Enrollment stores face vectors in a collection. Delete test collections when they are no longer needed.{% endif %}</p>
 {% endblock %}
