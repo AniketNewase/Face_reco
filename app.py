@@ -1,148 +1,195 @@
-import os
+"""Local, consent-based Flask demonstration of Amazon Rekognition."""
+import base64
+import hmac
 import io
-import urllib.request
-from flask import Flask, flash, request, redirect, url_for, render_template,jsonify
-from werkzeug.utils import secure_filename
-from utils.Create_Collection import list_collections,create,delete
+import os
+import re
+import secrets
+import warnings
+
+from flask import Flask, abort, render_template, request, session
+from PIL import Image, ImageOps, UnidentifiedImageError
+from botocore.exceptions import BotoCoreError, ClientError
+
+from utils.Create_Collection import create, delete, list_collections
 from utils.Register_Faces import add_face_to_collection
 from utils.Face_recognize import face_recognition_saving_image
-from PIL import Image
-
-UPLOAD_FOLDER = 'static/uploads/'
 
 app = Flask(__name__)
-app.secret_key = "secret key"
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
-ALLOWED_EXTENSIONS = set(['png', 'jpg', 'jpeg', 'gif'])
+app.config.update(
+    SECRET_KEY=os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32),
+    MAX_CONTENT_LENGTH=8 * 1024 * 1024,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Strict",
+    TRUSTED_HOSTS=["localhost", "127.0.0.1", "[::1]"],
+)
+Image.MAX_IMAGE_PIXELS = 12_000_000
+IDENTIFIER = re.compile(r"[A-Za-z0-9_.-]{1,128}")
+ALLOWED_FORMATS = {"JPEG", "PNG"}
 
 
-@app.route('/')
-def start_page():
-    return render_template('index.html')
-
-@app.route('/collection_page')
-def collection_page():
-    count,lst=list_collections()
-    return render_template('collection.html', count=count, lst=lst)
-
-
-@app.route('/create_page', methods=['POST'])
-def create_page():
-    COLLECTION_NAME = str(request.form['collection-name'])
-    COLLECTION_NAME=COLLECTION_NAME.strip()
-    print(COLLECTION_NAME)
-    statement=create(COLLECTION_NAME)
-    print(statement)
-    count,lst=list_collections()
-    return render_template('collection.html', count=count, lst=lst, statement=statement)
+@app.before_request
+def protect_post():
+    if request.method == "POST":
+        expected = session.get("csrf_token", "")
+        supplied = request.form.get("csrf_token", "")
+        if not expected or not re.fullmatch(r"[0-9a-f]{64}", supplied) or not hmac.compare_digest(expected, supplied):
+            abort(400, "Invalid form token. Refresh the page and try again.")
 
 
-@app.route('/delete_page')
-def delete_page():
-    COLLECTION_NAME=request.args.get('name')
-    statement=delete(COLLECTION_NAME)
-    count,lst=list_collections()
-    return render_template('collection.html', count=count, lst=lst, statement=statement)
+@app.context_processor
+def form_token():
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_hex(32)
+    return {"csrf_token": session["csrf_token"]}
 
-
-@app.route('/register_page')
-def register_page():
-    count,lst=list_collections()
-    return render_template('register.html', lst=lst)
-
-def allowed_file(filename):
-    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
-
-@app.route('/register_faces', methods=['POST'])
-def register_faces():
-    if 'file' not in request.files:
-        statement='No file part'
-        count, lst = list_collections()
-        return render_template('register.html', lst=lst,statement=statement)
-    file = request.files['file']
-    if file.filename == '':
-        statement='No image selected for uploading'
-        count, lst = list_collections()
-        return render_template('register.html', lst=lst, statement=statement)
-    if file and allowed_file(file.filename):
-        filename = secure_filename(file.filename)
-        file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-        Register_image = Image.open('static/uploads/' + filename)
-        print(Register_image)
-        bytes_array = io.BytesIO()
-        Register_image.save(bytes_array, format="PNG")
-        source_image_bytes = bytes_array.getvalue()
-        name = str(request.form['person-name'])
-        name = name.strip()
-        COLLECTION_NAME=request.form['collection']
-        print(name)
-        print(COLLECTION_NAME)
-        count, lst = list_collections()
-        registration_result = add_face_to_collection(source_image_bytes, name, COLLECTION_NAME)
-        print('upload_image filename: ' + filename)
-        flash('Image successfully uploaded and displayed below')
-        return render_template('register.html', lst=lst, reg_lst=registration_result, filename=filename)
-    else:
-        statement='Allowed image types are -> png, jpg, jpeg, gif'
-        count, lst = list_collections()
-        return render_template('register.html', lst=lst, statement=statement)
-
-@app.route('/display/<filename>')
-def display_image(filename):
-    print('display_image filename: ' + filename)
-    return redirect(url_for('static', filename='uploads/' + filename), code=301)
-
-@app.route('/display/<filename>')
-def display_image_recognition(filename):
-    print('display_image filename: ' + filename)
-    return redirect(url_for('static', filename='result/' + filename), code=301)
-
-@app.route('/recognize_page')
-def recognize_page():
-    count,lst=list_collections()
-    return render_template('recognize.html', lst=lst)
-
-@app.route('/recognize_faces', methods=['POST'])
-def recognize_faces():
-    if 'file' not in request.files:
-        statement='No file part'
-        count, lst = list_collections()
-        return render_template('recognize.html', lst=lst,statement=statement)
-    file = request.files['file']
-    if file.filename == '':
-        statement='No image selected for uploading'
-        count, lst = list_collections()
-        return render_template('recognize.html', lst=lst, statement=statement)
-    if file and allowed_file(file.filename):
-        filename = secure_filename(file.filename)
-        file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-        Register_image = Image.open('static/uploads/' + filename)
-        print(Register_image)
-
-        COLLECTION_NAME=request.form['collection']
-        print(COLLECTION_NAME)
-        count, lst = list_collections()
-
-        path="result/"+filename
-        result_img,res_lst = face_recognition_saving_image(Register_image, COLLECTION_NAME)
-        result_img.save('static/'+path)
-
-        print('upload_image filename: ' + filename)
-        flash('Image successfully uploaded and displayed below')
-        return render_template('recognize.html', lst=lst, filename=path,res_lst=res_lst)
-    else:
-        statement='Allowed image types are -> png, jpg, jpeg, gif'
-        count, lst = list_collections()
-        return render_template('recognize.html', lst=lst, statement=statement)
 
 @app.after_request
-def add_header(response):
-    response.headers['Pragma'] = 'no-cache'
-    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-    response.headers['Expires'] = '0'
+def add_headers(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; img-src 'self' data:; style-src 'self'; "
+        "frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+    )
     return response
 
 
-if __name__ == '__main__':
-    app.run(port=5002)
+def identifier(field):
+    value = request.form.get(field, "").strip()
+    if not IDENTIFIER.fullmatch(value):
+        raise ValueError("Use 1–128 letters, digits, underscores, dots or hyphens.")
+    return value
+
+
+def read_image():
+    if request.form.get("consent") != "yes":
+        raise ValueError("Confirm that everyone pictured has agreed to this use.")
+    upload = request.files.get("file")
+    if not upload or not upload.filename:
+        raise ValueError("Please select a PNG or JPEG image.")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(upload.stream) as original:
+                if original.format not in ALLOWED_FORMATS:
+                    raise ValueError("Only genuine JPEG and PNG images are accepted.")
+                original.load()
+                # Create a detached, RGB pixel buffer without original metadata.
+                oriented = ImageOps.exif_transpose(original).convert("RGB")
+                image = Image.new("RGB", oriented.size)
+                image.paste(oriented)
+                image.thumbnail((1800, 1800))
+                return image
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError,
+            Image.DecompressionBombWarning) as exc:
+        raise ValueError("The image is invalid or exceeds the pixel limit.") from exc
+
+
+def encoded_image(image):
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", quality=88)
+    return buffer.getvalue()
+
+
+def preview_url(image):
+    return "data:image/jpeg;base64," + base64.b64encode(encoded_image(image)).decode("ascii")
+
+
+def collection_context():
+    try:
+        count, collections = list_collections()
+        return {"count": count, "collections": collections}
+    except (BotoCoreError, ClientError):
+        return {"count": 0, "collections": [],
+                "notice": "AWS is unavailable. Check your region, credentials and permissions."}
+
+
+def show_page(template, status=200, **extra):
+    context = collection_context()
+    context.update(extra)
+    return render_template(template, **context), status
+
+
+@app.get("/")
+def start_page():
+    return render_template("index.html")
+
+
+@app.get("/collection_page")
+def collection_page():
+    return show_page("collection.html")
+
+
+@app.post("/create_page")
+def create_page():
+    try:
+        message = create(identifier("collection-name"))
+    except ValueError as exc:
+        return show_page("collection.html", 400, statement=str(exc))
+    except (BotoCoreError, ClientError):
+        return show_page("collection.html", 503, statement="Could not create the collection.")
+    return show_page("collection.html", statement=message)
+
+
+@app.post("/delete_page")
+def delete_page():
+    try:
+        name = identifier("name")
+        if request.form.get("confirm") != "yes":
+            raise ValueError("Confirm collection deletion first.")
+        message = delete(name)
+    except ValueError as exc:
+        return show_page("collection.html", 400, statement=str(exc))
+    except (BotoCoreError, ClientError):
+        return show_page("collection.html", 503, statement="Could not delete the collection.")
+    return show_page("collection.html", statement=message)
+
+
+@app.get("/register_page")
+def register_page():
+    return show_page("register.html")
+
+
+@app.get("/recognize_page")
+def recognize_page():
+    return show_page("recognize.html")
+
+
+@app.post("/register_faces")
+def register_faces():
+    try:
+        collection = identifier("collection")
+        name = identifier("person-name")
+        image = read_image()
+        result = add_face_to_collection(encoded_image(image), name, collection)
+        return show_page("register.html", result=result, preview=preview_url(image))
+    except ValueError as exc:
+        return show_page("register.html", 400, statement=str(exc))
+    except (BotoCoreError, ClientError):
+        return show_page("register.html", 503, statement="Registration failed. Check AWS configuration.")
+
+
+@app.post("/recognize_faces")
+def recognize_faces():
+    try:
+        collection = identifier("collection")
+        image = read_image()
+        result_img, result = face_recognition_saving_image(image, collection)
+        return show_page("recognize.html", result=result, preview=preview_url(result_img))
+    except ValueError as exc:
+        return show_page("recognize.html", 400, statement=str(exc))
+    except (BotoCoreError, ClientError):
+        return show_page("recognize.html", 503, statement="Recognition failed. Check AWS configuration.")
+
+
+@app.errorhandler(413)
+def too_large(_error):
+    return render_template("error.html", message="Upload exceeds 8 MB."), 413
+
+
+if __name__ == "__main__":
+    # This demonstration intentionally has no public-facing authentication system.
+    app.run(host="127.0.0.1", port=5002, debug=False)

@@ -1,0 +1,5 @@
+<section class="panel">
+  <h2>Result</h2>
+  {% if result %}<ul>{% for item in result %}<li>{{ item }}</li>{% endfor %}</ul>{% else %}<p>Results appear here after submission.</p>{% endif %}
+  {% if preview %}<img class="preview" src="{{ preview }}" alt="Submitted image preview">{% endif %}
+</section>

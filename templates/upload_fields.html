@@ -1,0 +1,9 @@
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="collection">Collection</label>
+<select id="collection" name="collection" required>
+  <option value="">Select a collection</option>
+  {% for item in collections %}<option value="{{ item }}">{{ item }}</option>{% endfor %}
+</select>
+<label for="file">JPEG or PNG image (up to 8 MB)</label>
+<input id="file" type="file" name="file" accept="image/jpeg,image/png" required>
+<label class="check"><input type="checkbox" name="consent" value="yes" required> Everyone pictured consents to AWS processing and this demonstration's purpose.</label>
