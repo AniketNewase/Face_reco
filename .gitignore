@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.class
+.venv/
+.env
+.env.*
+new_user_credentials.csv
+static/uploads/
+static/result/
+.pytest_cache/

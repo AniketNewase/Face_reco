@@ -1,88 +1,48 @@
-import pandas as pd
-import boto3
+"""Render existing collection matches for a local, consented demonstration."""
 import io
-from PIL import Image, ImageDraw, ExifTags, ImageColor, ImageFont
+from PIL import ImageDraw, ImageFont
+from botocore.exceptions import ClientError
+from utils.aws_client import rekognition_client
 
 
-credential = pd.read_csv("new_user_credentials.csv")
-access_key_id = credential['Access key ID'][0]
-secret_access_key = credential['Secret access key'][0]
-
-AWS_REKOG = boto3.client('rekognition', aws_access_key_id=access_key_id, aws_secret_access_key=secret_access_key)
-
+def image_bytes(image):
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", quality=88)
+    return buffer.getvalue()
 
 
-def get_bounding_boxes(request):
-    response = AWS_REKOG.detect_faces(Image=request, Attributes=['ALL'])
-    bounding_boxes = []
-    for details in response['FaceDetails']:
-        bounding_boxes.append(details['BoundingBox'])
-    return bounding_boxes
-
-
-def face_exists(request):
-    response = AWS_REKOG.detect_faces(Image=request, Attributes=['ALL'])
-    return response['FaceDetails'] != []
-
-
-def get_face_name(face, image,COLLECTION_NAME):
-    img_width, img_height = image.size
-    width = img_width * face['Width']
-    height = img_height * face['Height']
-    left = img_width * face['Left']
-    top = img_height * face['Top']
-    area = (left, top, left + width, top + height)
-    cropped_image = image.crop(area)
-    bytes_array = io.BytesIO()
-    cropped_image.save(bytes_array, format="PNG")
-    request = {
-        'Bytes': bytes_array.getvalue()
-    }
-    if face_exists(request):
-        response = AWS_REKOG.search_disease_by_image(
-            CollectionId=COLLECTION_NAME, Image=request, FaceMatchThreshold=70)
-        if response['FaceMatches']:
-            return response['FaceMatches'][0]['Face']['ExternalImageId']
-        else:
-            return 'Not recognized'
-    return ''
-
-
-def face_recognition_saving_image(image,COLLECTION_NAME):
-    lst=[]
-    bytes_array = io.BytesIO()
-    image.save(bytes_array, format="PNG")
-    request = {
-        'Bytes': bytes_array.getvalue()
-    }
-    bounding_boxes = get_bounding_boxes(request)
-    img_width, img_height = image.size
-    faces_name = []
-    for face in bounding_boxes:
-        faces_name.append(get_face_name(face, image,COLLECTION_NAME))
-    draw = ImageDraw.Draw(image)
-    font = ImageFont.truetype("arial.ttf", size=40)
-    for i in range(len(bounding_boxes)):
-        if not faces_name[i]:
+def face_recognition_saving_image(image, collection_name):
+    client = rekognition_client()
+    detected = client.detect_faces(
+        Image={"Bytes": image_bytes(image)}, Attributes=["DEFAULT"]
+    ).get("FaceDetails", [])
+    output = image.copy()
+    draw = ImageDraw.Draw(output)
+    font = ImageFont.load_default()
+    result = []
+    width, height = image.size
+    for details in detected:
+        box = details["BoundingBox"]
+        left = max(0, int(width * box["Left"]))
+        top = max(0, int(height * box["Top"]))
+        right = min(width, int(width * (box["Left"] + box["Width"])))
+        bottom = min(height, int(height * (box["Top"] + box["Height"])))
+        if right <= left or bottom <= top:
             continue
-        width = img_width * bounding_boxes[i]['Width']
-        height = img_height * bounding_boxes[i]['Height']
-        left = img_width * bounding_boxes[i]['Left']
-        top = img_height * bounding_boxes[i]['Top']
-        points = ((left, top), (left + width, top), (left + width,
-                                                     top + height), (left, top + height), (left, top))
-        draw.line(points, fill='#00d400', width=4)
-        draw.text((left, top), faces_name[i],font=font)
-        print('A disease has been recognized. Name: ' + faces_name[i])
-        if faces_name[i] =="Not recognized":
-            lst.append(faces_name[i] + " face")
-        else:
-            lst.append('A plant has been recognized. Name: ' + faces_name[i])
-    # image.save("output.png")
-    print('Disease recognition has finished.')
-    return image,lst
-
-# if __name__ == '__main__':
-#     img="photo1.jpg"
-#     source_img = Image.open(img)
-#     face_recognition_saving_image(source_img)
+        try:
+            matches = client.search_faces_by_image(
+                CollectionId=collection_name,
+                Image={"Bytes": image_bytes(image.crop((left, top, right, bottom)))},
+                FaceMatchThreshold=90,
+                MaxFaces=1,
+            ).get("FaceMatches", [])
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] != "InvalidParameterException":
+                raise
+            matches = []
+        label = f"Possible match: {matches[0]['Face']['ExternalImageId']}" if matches else "No match"
+        draw.rectangle((left, top, right, bottom), outline="#22c55e", width=3)
+        draw.text((left, max(0, top - 15)), label, fill="white", font=font,
+                  stroke_width=2, stroke_fill="black")
+        result.append(label)
+    return output, result or ["No faces detected."]

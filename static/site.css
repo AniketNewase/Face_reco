@@ -1,0 +1,30 @@
+:root{font-family:system-ui,-apple-system,sans-serif;color:#17253b;background:#f4f7fa;line-height:1.6}
+*{box-sizing:border-box}
+body{margin:0}
+.site-header{display:flex;align-items:center;justify-content:space-between;padding:1rem max(1.25rem,calc((100vw - 1080px)/2));background:#14243b;gap:1.5rem;flex-wrap:wrap}
+.site-header a{color:#fff;text-decoration:none}
+.brand{font-weight:750;font-size:1.15rem}
+nav{display:flex;gap:1rem;flex-wrap:wrap}
+nav a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:auto;padding:2.5rem 1.25rem}
+h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.15;letter-spacing:-.035em;margin:.5rem 0 1rem}
+h2{font-size:1.25rem;margin-top:0}
+.eyebrow{color:#37667e;font-weight:700;font-size:.9rem}
+.intro{max-width:65ch;color:#44536a;font-size:1.1rem}
+.cards,.layout{display:grid;gap:1.25rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin:2rem 0}
+.cards article,.panel{padding:1.5rem;background:white;border:1px solid #d8e1e8;border-radius:14px;min-width:0;overflow-wrap:anywhere}
+form{display:grid;gap:.75rem}
+input,select,button{font:inherit}
+input:not([type=checkbox]),select{width:100%;padding:.7rem;border:1px solid #aebdcc;border-radius:6px;background:white}
+button,.button{background:#0e5270;color:white;text-decoration:none;border:0;border-radius:7px;padding:.7rem 1rem;font-weight:650;cursor:pointer;display:inline-block}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.danger{background:#9d2635}
+:focus-visible{outline:3px solid #e5993c;outline-offset:3px}
+.check{display:flex;align-items:start;gap:.5rem;font-size:.95rem}
+.check input{margin-top:.4rem;flex-shrink:0}
+.notice{border-left:4px solid #d99c45;padding:.8rem 1rem;background:#fff7e8}
+.collection-item{border-top:1px solid #d8e1e8;padding:1rem 0}
+.preview{display:block;width:100%;height:auto;border-radius:8px;margin-top:1rem}
+footer{color:#44536a;font-size:.9rem}
+
+.mode{padding:.75rem 1rem;border:1px solid #cbdcd1;border-radius:8px;background:#eaf5ee;color:#23583a}.mode.cloud{background:#fff7e8;border-color:#ecd29f;color:#804719}
